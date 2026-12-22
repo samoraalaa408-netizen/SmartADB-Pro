@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl" id="htmlRoot">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SmartADB Pro</title>
+    <style>
+        :root { --bg: #0b1120; --card: #1e293b; --primary: #3b82f6; --danger: #ef4444; --success: #10b981; --warn: #f59e0b; --text: #f8fafc; --muted: #94a3b8; }
+        * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+        body { background: var(--bg); color: var(--text); margin: 0; padding: 14px; padding-bottom: 40px; }
+        .container { max-width: 850px; margin: auto; }
+        header { background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%); padding: 16px; border-radius: 16px; margin-bottom: 14px; border: 1px solid #334155; display: flex; justify-content: space-between; align-items: center; box-shadow: 0 4px 20px rgba(0,0,0,0.4); }
+        .brand h1 { margin: 0; font-size: 1.25rem; color: #60a5fa; display: flex; align-items: center; gap: 8px; }
+        .badge { font-size: 0.7rem; background: #1d4ed8; color: white; padding: 2px 8px; border-radius: 20px; }
+        .dev-tag { font-size: 0.78rem; color: var(--muted); margin-top: 4px; }
+        .dev-tag strong { color: #38bdf8; }
+        .update-banner { display: none; background: linear-gradient(90deg, #065f46, #047857); border: 1px solid #10b981; padding: 14px; border-radius: 12px; margin-bottom: 14px; justify-content: space-between; align-items: center; gap: 10px; }
+        .tabs { display: flex; gap: 6px; margin-bottom: 14px; background: var(--card); padding: 6px; border-radius: 12px; border: 1px solid #334155; overflow-x: auto; }
+        .tab-btn { flex: 1; padding: 10px 8px; border: none; border-radius: 8px; background: transparent; color: var(--muted); font-weight: bold; cursor: pointer; transition: 0.2s; font-size: 0.82rem; white-space: nowrap; }
+        .tab-btn.active { background: var(--primary); color: white; box-shadow: 0 2px 8px rgba(59,130,246,0.4); }
+        .tab-content { display: none; }
+        .tab-content.active { display: block; animation: fadeIn 0.2s ease; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+        .card { background: var(--card); padding: 16px; border-radius: 14px; margin-bottom: 14px; border: 1px solid #334155; }
+        .card h2 { margin-top: 0; font-size: 1rem; border-bottom: 1px solid #334155; padding-bottom: 8px; color: #e2e8f0; }
+        select, input { width: 100%; padding: 11px; border-radius: 10px; border: 1px solid #475569; background: #0f172a; color: white; margin-bottom: 10px; font-size: 0.9rem; }
+        .btn { padding: 11px 14px; border: none; border-radius: 10px; cursor: pointer; font-weight: bold; color: white; background: var(--primary); transition: 0.15s; font-size: 0.85rem; }
+        .btn:active { transform: scale(0.97); }
+        .btn-danger { background: var(--danger); }
+        .btn-success { background: var(--success); }
+        .btn-warn { background: var(--warn); color: #0f172a; }
+        .btn-dark { background: #334155; }
+        .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(145px, 1fr)); gap: 10px; }
+        .row { display: flex; gap: 8px; flex-wrap: wrap; }
+        .row input { flex: 1; min-width: 140px; margin-bottom: 0; }
+        #console { background: #020617; color: #38bdf8; padding: 12px; border-radius: 10px; font-family: monospace; min-height: 75px; max-height: 180px; overflow-y: auto; white-space: pre-wrap; font-size: 0.85rem; border: 1px solid #1e293b; direction: ltr; text-align: left; }
+        .pkg-item { display: flex; justify-content: space-between; align-items: center; padding: 10px; border-bottom: 1px solid #334155; font-size: 0.82rem; }
+        .pkg-list { max-height: 280px; overflow-y: auto; margin-top: 10px; }
+    </style>
+</head>
+<body>
+<div class="container">
+    <header>
+        <div class="brand">
+            <h1>⚡ SmartADB Pro <span class="badge">v5.0</span></h1>
+            <div class="dev-tag" data-i18n="devBy">تطوير وبرمجة: <strong>Mohamed Aboziada</strong></div>
+        </div>
+        <button class="btn btn-success" onclick="refreshDevices()" data-i18n="refresh">🔄 تحديث</button>
+    </header>
+
+    <!-- إشعار التحديث التلقائي -->
+    <div id="updateBanner" class="update-banner">
+        <div>
+            <strong id="updateTitle" style="display:block; font-size:0.95rem;">🎉 يتوفر تحديث جديد!</strong>
+            <span id="updateNotes" style="font-size:0.8rem; color:#d1fae5;"></span>
+        </div>
+        <a id="updateLink" href="#" target="_blank" class="btn btn-warn" style="text-decoration:none;" data-i18n="downloadUpdate">⬇️ تحديث الآن</a>
+    </div>
+
+    <div class="card" style="padding: 12px;">
+        <select id="deviceSelect" style="margin-bottom:0;"><option value="">جاري البحث عن أجهزة متصلة...</option></select>
+    </div>
+
+    <div class="tabs">
+        <button class="tab-btn active" onclick="switchTab('control', this)" data-i18n="tabControl">🎮 التحكم</button>
+        <button class="tab-btn" onclick="switchTab('apps', this)" data-i18n="tabApps">📦 التطبيقات</button>
+        <button class="tab-btn" onclick="switchTab('connect', this)" data-i18n="tabConnect">📶 الاتصال</button>
+        <button class="tab-btn" onclick="switchTab('settings', this)" data-i18n="tabSettings">⚙️ الإعدادات</button>
+    </div>
+    <div id="tab-control" class="tab-content active">
+        <div class="card">
+            <h2 data-i18n="quickActions">⚡ أوامر التحكم السريع</h2>
+            <div class="grid">
+                <button class="btn btn-warn" onclick="sendAction('specs')" data-i18n="btnSpecs">📊 كشف المواصفات</button>
+                <button class="btn btn-success" onclick="sendAction('speed_up')" data-i18n="btnSpeed">🚀 تسريع النظام 2x</button>
+                <button class="btn" onclick="sendAction('screenshot')" data-i18n="btnShot">📸 لقطة شاشة</button>
+                <button class="btn btn-dark" onclick="sendAction('lock')" data-i18n="btnLock">🔒 قفل/فتح الشاشة</button>
+                <button class="btn btn-dark" onclick="sendAction('home')" data-i18n="btnHome">🏠 الرئيسية (Home)</button>
+                <button class="btn btn-dark" onclick="sendAction('back')" data-i18n="btnBack">🔙 رجوع (Back)</button>
+                <button class="btn btn-dark" onclick="sendAction('vol_up')" data-i18n="btnVolUp">🔊 رفع الصوت</button>
+                <button class="btn btn-dark" onclick="sendAction('vol_down')" data-i18n="btnVolDown">🔉 خفض الصوت</button>
+            </div>
+        </div>
+
+        <div class="card">
+            <h2 data-i18n="displayPower">🖥️ أبعاد الشاشة (DPI) وأوضاع التشغيل</h2>
+            <div class="row" style="margin-bottom: 10px;">
+                <input type="number" id="dpiInput" placeholder="DPI (e.g. 320, 400)">
+                <button class="btn" onclick="sendAction('dpi', document.getElementById('dpiInput').value)" data-i18n="btnApplyDpi">تطبيق DPI</button>
+                <button class="btn btn-dark" onclick="sendAction('dpi_reset')" data-i18n="btnResetDpi">استعادة الأصل</button>
+            </div>
+            <div class="grid">
+                <button class="btn btn-danger" onclick="sendAction('reboot')" data-i18n="btnReboot">🔄 إعادة تشغيل</button>
+                <button class="btn btn-danger" onclick="sendAction('recovery')">🛠️ Recovery</button>
+                <button class="btn btn-danger" onclick="sendAction('bootloader')">⚙️ Fastboot</button>
+            </div>
+        </div>
+
+        <div class="card">
+            <h2 data-i18n="quickExec">⌨️ تنفيذ سريع (روابط / نصوص / أوامر)</h2>
+            <div class="row" style="margin-bottom: 10px;">
+                <input type="text" id="customInput" placeholder="URL, Text, or Shell Command...">
+            </div>
+            <div class="grid">
+                <button class="btn" onclick="sendCustom('open_url')" data-i18n="btnOpenUrl">🌐 فتح رابط</button>
+                <button class="btn btn-dark" onclick="sendCustom('type_text')" data-i18n="btnType">⌨️ كتابة نص</button>
+                <button class="btn btn-danger" onclick="sendCustom('custom_cmd')" data-i18n="btnShell">💻 أمر Shell</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="tab-apps" class="tab-content">
+        <div class="card">
+            <h2 data-i18n="appManager">📦 مدير التطبيقات الذكي</h2>
+            <div class="row" style="margin-bottom: 10px;">
+                <button class="btn" onclick="loadPackages(false)" data-i18n="btnUserApps">تطبيقات المستخدم</button>
+                <button class="btn btn-dark" onclick="loadPackages(true)" data-i18n="btnAllApps">كل التطبيقات والنظام</button>
+            </div>
+            <input type="text" id="searchPkg" onkeyup="filterPackages()" placeholder="Search package (facebook, youtube)...">
+            <div id="pkgList" class="pkg-list"></div>
+        </div>
+    </div>
+
+    <div id="tab-connect" class="tab-content">
+        <div class="card">
+            <h2 data-i18n="wifiTitle">📶 الاتصال اللاسلكي (Wi-Fi ADB)</h2>
+            <div class="row" style="margin-bottom: 10px;">
+                <input type="text" id="pairIp" placeholder="Pairing IP:Port (192.168.1.5:37451)">
+                <input type="text" id="pairCode" placeholder="Pairing Code (6 digits)">
+                <button class="btn btn-dark" onclick="wifiPair()" data-i18n="btnPair">إقران (Pair)</button>
+            </div>
+            <div class="row">
+                <input type="text" id="connIp" placeholder="Connect IP:Port (192.168.1.5:5555)">
+                <button class="btn" onclick="wifiConnect()" data-i18n="btnConnect">اتصال</button>
+                <button class="btn btn-success" onclick="autoConnect()" data-i18n="btnAuto">⚡ تلقائي</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="tab-settings" class="tab-content">
+        <div class="card">
+            <h2 data-i18n="langSettings">🌐 لغة الواجهة (App Language)</h2>
+            <div class="row">
+                <button class="btn btn-dark" style="flex:1;" onclick="setLang('ar')">🇪🇬 العربية</button>
+                <button class="btn" style="flex:1;" onclick="setLang('en')">🇺🇸 English</button>
+            </div>
+        </div>
+
+        <div class="card">
+            <h2 data-i18n="updateTitleCard">🚀 التحديثات السحابية (OTA Updates)</h2>
+            <p style="font-size:0.85rem; color:var(--muted);" data-i18n="currentVer">الإصدار المثبت حالياً: <strong>v5.0.0</strong></p>
+            <input type="text" id="repoUrl" value="https://raw.githubusercontent.com/samoraalaa408-netizen/SmartADB-Pro/main/version.json">
+            <button class="btn btn-success" style="width:100%;" onclick="checkUpdates(true)" data-i18n="btnCheckUpdate">🔍 التحقق من وجود تحديثات الآن</button>
+        </div>
+
+        <div class="card" style="text-align: center;">
+            <h2 data-i18n="aboutDev">👨‍💻 عن المطور (Developer)</h2>
+            <p style="color: var(--muted); font-size: 0.9rem; line-height: 1.6;" data-i18n="devDesc">
+                تم تصميم وبرمجة تطبيق <strong>SmartADB Pro</strong> بالكامل بواسطة<br>
+                <strong style="color: #38bdf8; font-size: 1.15rem;">Mohamed Aboziada</strong><br>
+                أداة مستقلة للتحكم الكامل في أجهزة الأندرويد سلكياً (USB OTG) ولاسلكياً (Wi-Fi) بدون كمبيوتر أو روت.
+            </p>
+        </div>
+    </div>
+
+    <div class="card">
+        <h2 data-i18n="consoleTitle">🖥️ سجل العمليات والنتائج</h2>
+        <div id="console">Ready. Connect a device via USB OTG or Wi-Fi.</div>
+    </div>
+</div>
+<script>
+    const CURRENT_VERSION = "5.0.0";
+    let allPackages = [];
+    const dict = {
+        ar: {
+            devBy: 'من صنع: <strong>Mohamed Aboziada</strong>', refresh: '🔄 تحديث', downloadUpdate: '⬇️ تحديث الآن',
+            tabControl: '🎮 التحكم', tabApps: '📦 التطبيقات', tabConnect: '📶 الاتصال', tabSettings: '⚙️ الإعدادات',
+            quickActions: '⚡ أوامر التحكم السريع', btnSpecs: '📊 كشف المواصفات', btnSpeed: '🚀 تسريع النظام 2x',
+            btnShot: '📸 لقطة شاشة', btnLock: '🔒 قفل/فتح الشاشة', btnHome: '🏠 الرئيسية (Home)', btnBack: '🔙 رجوع (Back)',
+            btnVolUp: '🔊 رفع الصوت', btnVolDown: '🔉 خفض الصوت', displayPower: '🖥️ أبعاد الشاشة (DPI) وأوضاع التشغيل',
+            btnApplyDpi: 'تطبيق DPI', btnResetDpi: 'استعادة الأصل', btnReboot: '🔄 إعادة تشغيل',
+            quickExec: '⌨️ تنفيذ سريع (روابط / نصوص / أوامر)', btnOpenUrl: '🌐 فتح رابط', btnType: '⌨️ كتابة نص', btnShell: '💻 أمر Shell',
+            appManager: '📦 مدير التطبيقات الذكي', btnUserApps: 'تطبيقات المستخدم', btnAllApps: 'كل التطبيقات والنظام',
+            wifiTitle: '📶 الاتصال اللاسلكي (Wi-Fi ADB)', btnPair: 'إقران (Pair)', btnConnect: 'اتصال', btnAuto: '⚡ تلقائي',
+            langSettings: '🌐 لغة الواجهة (App Language)', updateTitleCard: '🚀 التحديثات السحابية (OTA Updates)',
+            currentVer: 'الإصدار المثبت حالياً: <strong>v5.0.0</strong>', btnCheckUpdate: '🔍 التحقق من وجود تحديثات الآن',
+            aboutDev: '👨‍💻 عن المطور (Developer)', consoleTitle: '🖥️ سجل العمليات والنتائج',
+            devDesc: 'تم تصميم وبرمجة تطبيق <strong>SmartADB Pro</strong> بالكامل بواسطة<br><strong style="color: #38bdf8; font-size: 1.15rem;">Mohamed Aboziada</strong><br>أداة مستقلة للتحكم الكامل في أجهزة الأندرويد سلكياً (USB OTG) ولاسلكياً (Wi-Fi) بدون كمبيوتر أو روت.'
+        },
+        en: {
+            devBy: 'Created by: <strong>Mohamed Aboziada</strong>', refresh: '🔄 Refresh', downloadUpdate: '⬇️ Update Now',
+            tabControl: '🎮 Control', tabApps: '📦 Apps', tabConnect: '📶 Connect', tabSettings: '⚙️ Settings',
+            quickActions: '⚡ Quick Control Actions', btnSpecs: '📊 Hardware Specs', btnSpeed: '🚀 Speed Up 2x',
+            btnShot: '📸 Screenshot', btnLock: '🔒 Lock/Wake Screen', btnHome: '🏠 Home', btnBack: '🔙 Back',
+            btnVolUp: '🔊 Volume Up', btnVolDown: '🔉 Volume Down', displayPower: '🖥️ Display DPI & Power Modes',
+            btnApplyDpi: 'Apply DPI', btnResetDpi: 'Reset DPI', btnReboot: '🔄 Reboot Device',
+            quickExec: '⌨️ Quick Execute (URL / Text / Shell)', btnOpenUrl: '🌐 Open URL', btnType: '⌨️ Type Text', btnShell: '💻 Shell Cmd',
+            appManager: '📦 Smart Package Manager', btnUserApps: 'User Apps', btnAllApps: 'All & System Apps',
+            wifiTitle: '📶 Wireless Connection (Wi-Fi ADB)', btnPair: 'Pair', btnConnect: 'Connect', btnAuto: '⚡ Auto Connect',
+            langSettings: '🌐 App Language', updateTitleCard: '🚀 Cloud OTA Updates',
+            currentVer: 'Installed Version: <strong>v5.0.0</strong>', btnCheckUpdate: '🔍 Check for Updates Now',
+            aboutDev: '👨‍💻 About Developer', consoleTitle: '🖥️ Console Output',
+            devDesc: '<strong>SmartADB Pro</strong> is fully designed & developed by<br><strong style="color: #38bdf8; font-size: 1.15rem;">Mohamed Aboziada</strong><br>Standalone Android controller over USB OTG & Wi-Fi without PC or Root.'
+        }
+    };
+    function setLang(lang) {
+        localStorage.setItem('smartadb_lang', lang);
+        const root = document.getElementById('htmlRoot');
+        root.lang = lang; root.dir = lang === 'ar' ? 'rtl' : 'ltr';
+        document.querySelectorAll('[data-i18n]').forEach(el => { const k = el.getAttribute('data-i18n'); if (dict[lang][k]) el.innerHTML = dict[lang][k]; });
+    }
+    async function checkUpdates(manual = false) {
+        const url = document.getElementById('repoUrl').value.trim();
+        if (!url) { if (manual) log("Enter version.json URL first."); return; }
+        if (manual) log("Checking for updates...");
+        try {
+            const res = await fetch(url + "?t=" + Date.now());
+            const data = await res.json();
+            if (data.version && data.version !== CURRENT_VERSION) {
+                document.getElementById('updateBanner').style.display = 'flex';
+                document.getElementById('updateTitle').innerText = `🎉 تحديث جديد متاح (v${data.version})!`;
+                document.getElementById('updateNotes').innerText = data.release_notes || "";
+                document.getElementById('updateLink').href = data.apk_url || "#";
+            } else if (manual) log("You are on the latest version (v" + CURRENT_VERSION + ").");
+        } catch (e) { if (manual) log("Could not reach update server."); }
+    }
+    function switchTab(tab, btn) {
+        document.querySelectorAll('.tab-content').forEach(el => el.classList.remove('active'));
+        document.querySelectorAll('.tab-btn').forEach(el => el.classList.remove('active'));
+        document.getElementById('tab-' + tab).classList.add('active'); btn.classList.add('active');
+    }
+    function log(msg) { document.getElementById('console').innerText = msg; }
+    function getSerial() { return document.getElementById('deviceSelect').value; }
+    async function refreshDevices() {
+        log("Scanning devices...");
+        const res = await fetch('/api/devices'); const data = await res.json();
+        const sel = document.getElementById('deviceSelect'); sel.innerHTML = '';
+        if (data.devices.length === 0) { sel.innerHTML = '<option value="">No connected device / لا يوجد جهاز متصل</option>'; log("No devices found."); }
+        else { data.devices.forEach(d => { sel.innerHTML += `<option value="${d.serial}">${d.model} (${d.serial}) - 🔋 ${d.battery}</option>`; }); log(`Connected to ${data.devices.length} device(s).`); }
+    }
+    async function wifiPair() {
+        const res = await fetch('/api/wifi/pair', { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({ip_port: document.getElementById('pairIp').value, code: document.getElementById('pairCode').value}) });
+        log((await res.json()).output);
+    }
+    async function wifiConnect() {
+        const res = await fetch('/api/wifi/connect', { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({ip_port: document.getElementById('connIp').value}) });
+        log((await res.json()).output); refreshDevices(); checkUpdates(false);
+    }
+    async function autoConnect() {
+        log("Searching network...");
+        const res = await fetch('/api/wifi/auto', {method:"POST"});
+        log((await res.json()).output); refreshDevices(); checkUpdates(false);
+    }
+    async function sendAction(action, value="") {
+        if (!getSerial()) return alert("Select a connected device first!");
+        log("Executing...");
+        const res = await fetch('/api/action', { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({serial: getSerial(), action: action, value: value}) });
+        log((await res.json()).output || "Done!");
+    }
+    function sendCustom(type) { sendAction(type, document.getElementById('customInput').value); }
+    async function loadPackages(system) {
+        if (!getSerial()) return alert("Select a connected device first!");
+        log("Loading packages...");
+        const res = await fetch('/api/packages', { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({serial: getSerial(), system: system}) });
+        allPackages = (await res.json()).packages; renderPackages(allPackages); log(`Loaded ${allPackages.length} packages.`);
+    }
+    function renderPackages(list) {
+        const box = document.getElementById('pkgList'); box.innerHTML = '';
+        list.forEach(pkg => { box.innerHTML += `<div class="pkg-item"><span>${pkg}</span><button class="btn btn-danger" onclick="uninstallPkg('${pkg}')">Uninstall</button></div>`; });
+    }
+    function filterPackages() {
+        const q = document.getElementById('searchPkg').value.toLowerCase();
+        renderPackages(allPackages.filter(p => p.toLowerCase().includes(q)));
+    }
+    async function uninstallPkg(pkg) {
+        if (!confirm(`Uninstall ${pkg}?`)) return;
+        const res = await fetch('/api/uninstall', { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({serial: getSerial(), package: pkg}) });
+        const out = (await res.json()).output; log(out);
+        if (out.includes("Success")) { allPackages = allPackages.filter(p => p !== pkg); filterPackages(); }
+    }
+    window.onload = () => {
+        setLang(localStorage.getItem('smartadb_lang') || 'ar');
+        refreshDevices(); checkUpdates(false);
+    };
+</script>
+</body>
+</html>
